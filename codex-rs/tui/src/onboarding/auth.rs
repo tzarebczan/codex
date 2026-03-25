@@ -33,8 +33,10 @@ use ratatui::widgets::Wrap;
 use codex_core::auth::AuthMode;
 use codex_protocol::config_types::ForcedLoginMethod;
 use std::sync::RwLock;
+use std::time::Duration;
 
 use crate::LoginStatus;
+use crate::clipboard_text;
 use crate::onboarding::onboarding_screen::KeyboardHandler;
 use crate::onboarding::onboarding_screen::StepStateProvider;
 use crate::shimmer::shimmer_spans;
@@ -113,12 +115,24 @@ pub(crate) struct ApiKeyInputState {
 pub(crate) struct ContinueInBrowserState {
     auth_url: String,
     shutdown_flag: Option<ShutdownHandle>,
+    copy_feedback: Option<ClipboardCopyFeedback>,
 }
+
+/// Transient feedback after copying sign-in text with `c` (browser URL or device code).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ClipboardCopyFeedback {
+    Copied,
+    Failed(String),
+}
+
+const COPY_FEEDBACK_TIMEOUT: Duration = Duration::from_secs(2);
+const MAX_COPY_FEEDBACK_MESSAGE_LEN: usize = 120;
 
 #[derive(Clone)]
 pub(crate) struct ContinueWithDeviceCodeState {
     device_code: Option<DeviceCode>,
     cancel: Option<Arc<Notify>>,
+    copy_feedback: Option<ClipboardCopyFeedback>,
 }
 
 impl Drop for ContinueInBrowserState {
@@ -129,9 +143,78 @@ impl Drop for ContinueInBrowserState {
     }
 }
 
+fn auth_copy_text(state: &SignInState) -> Option<String> {
+    match state {
+        SignInState::ChatGptContinueInBrowser(state) if !state.auth_url.is_empty() => {
+            Some(state.auth_url.clone())
+        }
+        SignInState::ChatGptDeviceCode(state) => state
+            .device_code
+            .as_ref()
+            .map(|device_code| device_code.user_code.clone()),
+        _ => None,
+    }
+}
+
+fn auth_copy_feedback(state: &SignInState) -> Option<&ClipboardCopyFeedback> {
+    match state {
+        SignInState::ChatGptContinueInBrowser(state) => state.copy_feedback.as_ref(),
+        SignInState::ChatGptDeviceCode(state) => state.copy_feedback.as_ref(),
+        _ => None,
+    }
+}
+
+fn auth_copy_feedback_mut(state: &mut SignInState) -> Option<&mut Option<ClipboardCopyFeedback>> {
+    match state {
+        SignInState::ChatGptContinueInBrowser(state) => Some(&mut state.copy_feedback),
+        SignInState::ChatGptDeviceCode(state) => Some(&mut state.copy_feedback),
+        _ => None,
+    }
+}
+
+fn push_copy_hint(lines: &mut Vec<Line>, thing_to_copy: &'static str) {
+    lines.push(Line::from(vec![
+        "  Press ".into(),
+        "c".cyan(),
+        format!(" to copy the {thing_to_copy}").dim(),
+    ]));
+    lines.push("".into());
+}
+
+fn push_copy_feedback(lines: &mut Vec<Line>, feedback: Option<&ClipboardCopyFeedback>) {
+    match feedback {
+        Some(ClipboardCopyFeedback::Copied) => {
+            lines.push("  ✓ Copied to clipboard".green().into());
+            lines.push("".into());
+        }
+        Some(ClipboardCopyFeedback::Failed(msg)) => {
+            let short = if msg.len() > MAX_COPY_FEEDBACK_MESSAGE_LEN {
+                format!(
+                    "{}...",
+                    msg.chars()
+                        .take(MAX_COPY_FEEDBACK_MESSAGE_LEN)
+                        .collect::<String>()
+                )
+            } else {
+                msg.clone()
+            };
+            lines.push(Line::from(vec![
+                "  ✗ ".into(),
+                format!("Couldn't copy: {short}").red(),
+            ]));
+            lines.push("".into());
+        }
+        None => {}
+    }
+}
+
 impl KeyboardHandler for AuthModeWidget {
     fn handle_key_event(&mut self, key_event: KeyEvent) {
         if self.handle_api_key_entry_key_event(&key_event) {
+            return;
+        }
+
+        if self.handle_auth_clipboard_copy_key_event(&key_event) {
             return;
         }
 
@@ -405,25 +488,29 @@ impl AuthModeWidget {
         let mut lines = vec![spans.into(), "".into()];
 
         let sign_in_state = self.sign_in_state.read().unwrap();
-        let auth_url = if let SignInState::ChatGptContinueInBrowser(state) = &*sign_in_state
-            && !state.auth_url.is_empty()
-        {
-            lines.push("  If the link doesn't open automatically, open the following link to authenticate:".into());
-            lines.push("".into());
-            lines.push(Line::from(vec![
-                "  ".into(),
-                state.auth_url.as_str().cyan().underlined(),
-            ]));
-            lines.push("".into());
-            lines.push(Line::from(vec![
-                "  On a remote or headless machine? Press Esc and choose ".into(),
-                "Sign in with Device Code".cyan(),
-                ".".into(),
-            ]));
-            lines.push("".into());
-            Some(state.auth_url.clone())
-        } else {
-            None
+        let auth_url = match &*sign_in_state {
+            SignInState::ChatGptContinueInBrowser(state) if !state.auth_url.is_empty() => {
+                lines.push(
+                    "  If the link doesn't open automatically, open the following link to authenticate:"
+                        .into(),
+                );
+                lines.push("".into());
+                lines.push(Line::from(vec![
+                    "  ".into(),
+                    state.auth_url.as_str().cyan().underlined(),
+                ]));
+                lines.push("".into());
+                push_copy_hint(&mut lines, "link");
+                lines.push(Line::from(vec![
+                    "  On a remote or headless machine? Press Esc and choose ".into(),
+                    "Sign in with Device Code".cyan(),
+                    ".".into(),
+                ]));
+                lines.push("".into());
+                push_copy_feedback(&mut lines, state.copy_feedback.as_ref());
+                Some(state.auth_url.clone())
+            }
+            _ => None,
         };
 
         lines.push("  Press Esc to cancel".dim().into());
@@ -638,6 +725,61 @@ impl AuthModeWidget {
         true
     }
 
+    /// Copies the browser auth URL or device user code when that screen is active (`c` / `C`).
+    fn handle_auth_clipboard_copy_key_event(&mut self, key_event: &KeyEvent) -> bool {
+        if !matches!(key_event.code, KeyCode::Char('c' | 'C'))
+            || key_event.kind != KeyEventKind::Press
+            || key_event
+                .modifiers
+                .intersects(KeyModifiers::CONTROL | KeyModifiers::SUPER | KeyModifiers::ALT)
+        {
+            return false;
+        }
+
+        let Some(text) = ({
+            let guard = self.sign_in_state.read().unwrap();
+            auth_copy_text(&guard)
+        }) else {
+            return false;
+        };
+
+        match clipboard_text::copy_text_to_clipboard(&text) {
+            Ok(()) => {
+                self.set_auth_copy_feedback(ClipboardCopyFeedback::Copied);
+                self.request_frame.schedule_frame();
+                self.clear_auth_copy_feedback_after_delay();
+            }
+            Err(err) => {
+                self.set_auth_copy_feedback(ClipboardCopyFeedback::Failed(err));
+                self.request_frame.schedule_frame();
+            }
+        }
+
+        true
+    }
+
+    fn set_auth_copy_feedback(&self, feedback: ClipboardCopyFeedback) {
+        let mut guard = self.sign_in_state.write().unwrap();
+        if let Some(copy_feedback) = auth_copy_feedback_mut(&mut guard) {
+            *copy_feedback = Some(feedback);
+        }
+    }
+
+    fn clear_auth_copy_feedback_after_delay(&self) {
+        let sign_in_state = self.sign_in_state.clone();
+        let request_frame = self.request_frame.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(COPY_FEEDBACK_TIMEOUT).await;
+            let mut guard = sign_in_state.write().unwrap();
+            if auth_copy_feedback(&guard) == Some(&ClipboardCopyFeedback::Copied)
+                && let Some(copy_feedback) = auth_copy_feedback_mut(&mut guard)
+            {
+                *copy_feedback = None;
+                request_frame.schedule_frame();
+            }
+        });
+    }
+
     fn start_api_key_entry(&mut self) {
         if !self.is_api_login_allowed() {
             self.disallow_api_login();
@@ -742,6 +884,7 @@ impl AuthModeWidget {
                             SignInState::ChatGptContinueInBrowser(ContinueInBrowserState {
                                 auth_url,
                                 shutdown_flag: Some(child.cancel_handle()),
+                                copy_feedback: None,
                             });
                     }
                     request_frame.schedule_frame();
@@ -832,6 +975,7 @@ impl WidgetRef for AuthModeWidget {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use insta::assert_snapshot;
     use pretty_assertions::assert_eq;
     use tempfile::TempDir;
 
@@ -914,6 +1058,7 @@ mod tests {
             SignInState::ChatGptContinueInBrowser(ContinueInBrowserState {
                 auth_url: url.to_string(),
                 shutdown_flag: None,
+                copy_feedback: None,
             });
 
         // Render into a narrow buffer so the URL wraps across multiple rows.
@@ -924,6 +1069,27 @@ mod tests {
         // Every character of the URL should be present as an OSC 8 cell.
         let found = collect_osc8_chars(&buf, area, url);
         assert_eq!(found, url, "OSC 8 hyperlink should cover the full URL");
+    }
+
+    #[test]
+    fn continue_in_browser_snapshot_includes_copy_hint() {
+        let (mut widget, _tmp) = widget_forced_chatgpt();
+        widget.animations_enabled = false;
+        *widget.sign_in_state.write().unwrap() =
+            SignInState::ChatGptContinueInBrowser(ContinueInBrowserState {
+                auth_url: "https://auth.example.com/login?state=abc123".to_string(),
+                shutdown_flag: None,
+                copy_feedback: None,
+            });
+
+        let area = Rect::new(0, 0, 60, 20);
+        let mut buf = Buffer::empty(area);
+        widget.render_continue_in_browser(area, &mut buf);
+
+        assert_snapshot!(
+            "onboarding_continue_in_browser_copy_hint",
+            format!("{buf:?}")
+        );
     }
 
     #[test]

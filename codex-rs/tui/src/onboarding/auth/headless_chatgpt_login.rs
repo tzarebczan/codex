@@ -22,6 +22,8 @@ use super::ContinueInBrowserState;
 use super::ContinueWithDeviceCodeState;
 use super::SignInState;
 use super::mark_url_hyperlink;
+use super::push_copy_feedback;
+use super::push_copy_hint;
 
 pub(super) fn start_headless_chatgpt_login(widget: &mut AuthModeWidget, mut opts: ServerOptions) {
     opts.open_browser = false;
@@ -52,6 +54,7 @@ pub(super) fn start_headless_chatgpt_login(widget: &mut AuthModeWidget, mut opts
                                     SignInState::ChatGptContinueInBrowser(ContinueInBrowserState {
                                         auth_url,
                                         shutdown_flag: Some(child.cancel_handle()),
+                                        copy_feedback: None,
                                     });
                             }
                             request_frame.schedule_frame();
@@ -98,6 +101,7 @@ pub(super) fn start_headless_chatgpt_login(widget: &mut AuthModeWidget, mut opts
             SignInState::ChatGptDeviceCode(ContinueWithDeviceCodeState {
                 device_code: Some(device_code.clone()),
                 cancel: Some(cancel.clone()),
+                copy_feedback: None,
             }),
         ) {
             return;
@@ -172,12 +176,14 @@ pub(super) fn render_device_code_login(
             device_code.user_code.as_str().cyan().bold(),
         ]));
         lines.push("".into());
+        push_copy_hint(&mut lines, "code");
         lines.push(
             "  Device codes are a common phishing target. Never share this code."
                 .dim()
                 .into(),
         );
         lines.push("".into());
+        push_copy_feedback(&mut lines, state.copy_feedback.as_ref());
         Some(device_code.verification_url.clone())
     } else {
         lines.push("  Requesting a one-time code...".dim().into());
@@ -216,6 +222,7 @@ fn begin_device_code_attempt(
     *sign_in_state.write().unwrap() = SignInState::ChatGptDeviceCode(ContinueWithDeviceCodeState {
         device_code: None,
         cancel: Some(cancel.clone()),
+        copy_feedback: None,
     });
     request_frame.schedule_frame();
     cancel
@@ -268,6 +275,7 @@ mod tests {
             ContinueWithDeviceCodeState {
                 device_code: None,
                 cancel: Some(cancel),
+                copy_feedback: None,
             },
         )))
     }
@@ -278,6 +286,7 @@ mod tests {
         let state = SignInState::ChatGptDeviceCode(ContinueWithDeviceCodeState {
             device_code: None,
             cancel: Some(cancel.clone()),
+            copy_feedback: None,
         });
 
         assert_eq!(device_code_attempt_matches(&state, &cancel), true);

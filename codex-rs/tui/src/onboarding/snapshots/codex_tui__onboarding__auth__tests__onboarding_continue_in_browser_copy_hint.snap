@@ -1,0 +1,41 @@
+---
+source: tui/src/onboarding/auth.rs
+expression: "format!(\"{buf:?}\")"
+---
+Buffer {
+    area: Rect { x: 0, y: 0, width: 60, height: 20 },
+    content: [
+        "  Finish signing in via your browser                        ",
+        "                                                            ",
+        "  If the link doesn't open automatically, open the following",
+        "link to authenticate:                                       ",
+        "                                                            ",
+        "  ]8;;https://auth.example.com/login?state=abc123h]8;;", // hidden by multi-width symbols: [(3, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}t\u{1b}]8;;\u{7}"), (4, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}t\u{1b}]8;;\u{7}"), (5, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}p\u{1b}]8;;\u{7}"), (6, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}s\u{1b}]8;;\u{7}"), (7, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}:\u{1b}]8;;\u{7}"), (8, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}/\u{1b}]8;;\u{7}"), (9, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}/\u{1b}]8;;\u{7}"), (10, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}a\u{1b}]8;;\u{7}"), (11, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}u\u{1b}]8;;\u{7}"), (12, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}t\u{1b}]8;;\u{7}"), (13, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}h\u{1b}]8;;\u{7}"), (14, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}.\u{1b}]8;;\u{7}"), (15, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}e\u{1b}]8;;\u{7}"), (16, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}x\u{1b}]8;;\u{7}"), (17, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}a\u{1b}]8;;\u{7}"), (18, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}m\u{1b}]8;;\u{7}"), (19, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}p\u{1b}]8;;\u{7}"), (20, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}l\u{1b}]8;;\u{7}"), (21, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}e\u{1b}]8;;\u{7}"), (22, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}.\u{1b}]8;;\u{7}"), (23, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}c\u{1b}]8;;\u{7}"), (24, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}o\u{1b}]8;;\u{7}"), (25, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}m\u{1b}]8;;\u{7}"), (26, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}/\u{1b}]8;;\u{7}"), (27, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}l\u{1b}]8;;\u{7}"), (28, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}o\u{1b}]8;;\u{7}"), (29, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}g\u{1b}]8;;\u{7}"), (30, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}i\u{1b}]8;;\u{7}"), (31, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}n\u{1b}]8;;\u{7}"), (32, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}?\u{1b}]8;;\u{7}"), (33, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}s\u{1b}]8;;\u{7}"), (34, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}t\u{1b}]8;;\u{7}"), (35, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}a\u{1b}]8;;\u{7}"), (36, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}t\u{1b}]8;;\u{7}"), (37, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}e\u{1b}]8;;\u{7}"), (38, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}=\u{1b}]8;;\u{7}"), (39, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}a\u{1b}]8;;\u{7}"), (40, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}b\u{1b}]8;;\u{7}"), (41, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}c\u{1b}]8;;\u{7}"), (42, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}1\u{1b}]8;;\u{7}"), (43, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}2\u{1b}]8;;\u{7}"), (44, "\u{1b}]8;;https://auth.example.com/login?state=abc123\u{7}3\u{1b}]8;;\u{7}"), (45, " "), (46, " "), (47, " "), (48, " "), (49, " "), (50, " "), (51, " "), (52, " "), (53, " "), (54, " "), (55, " "), (56, " "), (57, " "), (58, " "), (59, " ")]
+        "                                                            ",
+        "  Press c to copy the link                                  ",
+        "                                                            ",
+        "  On a remote or headless machine? Press Esc and choose Sign",
+        "in with Device Code.                                        ",
+        "                                                            ",
+        "  Press Esc to cancel                                       ",
+        "                                                            ",
+        "                                                            ",
+        "                                                            ",
+        "                                                            ",
+        "                                                            ",
+        "                                                            ",
+        "                                                            ",
+    ],
+    styles: [
+        x: 0, y: 0, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+        x: 2, y: 5, fg: Cyan, bg: Reset, underline: Reset, modifier: UNDERLINED,
+        x: 45, y: 5, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+        x: 8, y: 7, fg: Cyan, bg: Reset, underline: Reset, modifier: NONE,
+        x: 9, y: 7, fg: Reset, bg: Reset, underline: Reset, modifier: DIM,
+        x: 26, y: 7, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+        x: 56, y: 9, fg: Cyan, bg: Reset, underline: Reset, modifier: NONE,
+        x: 19, y: 10, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+        x: 0, y: 12, fg: Reset, bg: Reset, underline: Reset, modifier: DIM,
+        x: 21, y: 12, fg: Reset, bg: Reset, underline: Reset, modifier: NONE,
+    ]
+}
