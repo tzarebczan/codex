@@ -210,7 +210,7 @@ jobs:
           fi
 
           use_remote_bazel=false
-          if [[ -n "${BUILDBUDDY_API_KEY:-}" && "${RUNNER_OS:-}" != "macOS" ]]; then
+          if [[ -n "${BUILDBUDDY_API_KEY:-}" && "${RUNNER_OS:-}" != "macOS" && "${RUNNER_OS:-}" != "Linux" ]]; then
             use_remote_bazel=true
           fi
 
@@ -234,6 +234,8 @@ jobs:
           else
             if [[ -n "${BUILDBUDDY_API_KEY:-}" && "${RUNNER_OS:-}" == "macOS" ]]; then
               echo "BuildBuddy API key is available, but macOS recording dependencies need local Bazel builds; disabling remote services."
+            elif [[ -n "${BUILDBUDDY_API_KEY:-}" && "${RUNNER_OS:-}" == "Linux" ]]; then
+              echo "BuildBuddy API key is available, but Linux clipboard and capture dependencies need local Bazel builds; disabling remote services."
             else
               echo "BuildBuddy API key is not available; using local Bazel configuration."
             fi
