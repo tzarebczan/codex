@@ -189,9 +189,11 @@ jobs:
           if [[ "${RUNNER_OS:-}" == "Linux" ]]; then
             bazel_args+=(
               # Linux clipboard and capture deps use pkg-config in build scripts.
-              # Keep only build scripts local so they can see the runner-installed
-              # packages, but leave Rust compilation/linking remote.
+              # Keep the Rust build local so build scripts and final links can see
+              # the runner-installed packages, but continue to use remote Bazel
+              # services for the broader Linux CI path.
               "--strategy=CargoBuildScriptRun=local"
+              "--strategy=Rustc=local"
             )
             if [[ -n "${PKG_CONFIG:-}" ]]; then
               bazel_args+=(
@@ -210,7 +212,7 @@ jobs:
           fi
 
           use_remote_bazel=false
-          if [[ -n "${BUILDBUDDY_API_KEY:-}" && "${RUNNER_OS:-}" != "macOS" && "${RUNNER_OS:-}" != "Linux" ]]; then
+          if [[ -n "${BUILDBUDDY_API_KEY:-}" && "${RUNNER_OS:-}" != "macOS" ]]; then
             use_remote_bazel=true
           fi
 
@@ -234,8 +236,6 @@ jobs:
           else
             if [[ -n "${BUILDBUDDY_API_KEY:-}" && "${RUNNER_OS:-}" == "macOS" ]]; then
               echo "BuildBuddy API key is available, but macOS recording dependencies need local Bazel builds; disabling remote services."
-            elif [[ -n "${BUILDBUDDY_API_KEY:-}" && "${RUNNER_OS:-}" == "Linux" ]]; then
-              echo "BuildBuddy API key is available, but Linux clipboard and capture dependencies need local Bazel builds; disabling remote services."
             else
               echo "BuildBuddy API key is not available; using local Bazel configuration."
             fi

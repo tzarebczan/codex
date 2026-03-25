@@ -32,6 +32,7 @@ osx.frameworks(names = [
     "CoreData",
     "CoreGraphics",
     "CoreImage",
+    "CoreML",
     "CloudKit",
     "CoreMedia",
     "CoreServices",
