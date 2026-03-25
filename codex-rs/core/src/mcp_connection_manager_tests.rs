@@ -2,6 +2,7 @@ use super::*;
 use codex_protocol::protocol::GranularApprovalConfig;
 use codex_protocol::protocol::McpAuthStatus;
 use rmcp::model::JsonObject;
+use rmcp::model::ServerResult;
 use std::collections::HashSet;
 use std::sync::Arc;
 use tempfile::tempdir;
