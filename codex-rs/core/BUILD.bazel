@@ -32,8 +32,8 @@ codex_rust_crate(
         "//codex-rs:node-version.txt",
     ],
     rustc_env = {
-        # Askama resolves template paths relative to CARGO_MANIFEST_DIR. In
-        # Bazel, the Cargo-provided absolute source path points outside the
+        # Some compile-time file path consumers use CARGO_MANIFEST_DIR. In
+        # Bazel, the Cargo-provided absolute source path can point outside the
         # sandbox, so keep the manifest root anchored inside the execroot.
         "CARGO_MANIFEST_DIR": "codex-rs/core",
     },
