@@ -50,15 +50,6 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Install Linux build dependencies
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-          sudo apt-get update -y
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pkg-config libcap-dev libclang-dev libdbus-1-dev libdrm-dev libegl-dev libgbm-dev libpipewire-0.3-dev libwayland-dev libxcb1-dev libxrandr-dev
-          echo "PKG_CONFIG=$(command -v pkg-config)" >> "$GITHUB_ENV"
-
       - name: Set up Node.js for js_repl tests
         uses: actions/setup-node@v6
         with:
@@ -186,23 +177,7 @@ jobs:
             bazel_args+=("--test_env=CODEX_JS_REPL_NODE_PATH=${node_bin}")
           fi
 
-          if [[ "${RUNNER_OS:-}" == "Linux" ]]; then
-            bazel_args+=(
-              "--action_env=PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-              "--host_action_env=PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-              # `xcap`'s Linux transitive deps shell out to `pkg-config` and link
-              # against runner-installed system libraries, which the remote
-              # executor image does not provide.
-              "--strategy=CargoBuildScriptRun=local"
-              "--strategy=Rustc=local"
-            )
-            if [[ -n "${PKG_CONFIG:-}" ]]; then
-              bazel_args+=(
-                "--action_env=PKG_CONFIG=${PKG_CONFIG}"
-                "--host_action_env=PKG_CONFIG=${PKG_CONFIG}"
-              )
-            fi
-          elif [[ "${RUNNER_OS:-}" == "macOS" ]]; then
+          if [[ "${RUNNER_OS:-}" == "macOS" ]]; then
             bazel_args+=(
               "--action_env=PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
               "--host_action_env=PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
