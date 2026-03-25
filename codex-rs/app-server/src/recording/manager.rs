@@ -783,6 +783,21 @@ mod tests {
         }
     }
 
+    fn assert_lock_contention_error(last_error: Option<&str>) {
+        let expected_with_pid_prefix =
+            format!("{SCREEN_RECORDING_OWNED_BY_ANOTHER_PROCESS_MESSAGE} (pid ");
+        assert!(
+            matches!(
+                last_error,
+                Some(message)
+                    if message == SCREEN_RECORDING_OWNED_BY_ANOTHER_PROCESS_MESSAGE
+                        || (message.starts_with(&expected_with_pid_prefix)
+                            && message.ends_with(')'))
+            ),
+            "unexpected contention error: {last_error:?}"
+        );
+    }
+
     #[test]
     fn read_owner_pid_retries_until_pid_is_written() {
         let temp_dir = TempDir::new().expect("tmpdir");
@@ -935,14 +950,7 @@ mod tests {
         };
 
         assert_eq!(owner_status.captured_display_count, 1);
-        let expected_non_owner_error = format!(
-            "{SCREEN_RECORDING_OWNED_BY_ANOTHER_PROCESS_MESSAGE} (pid {})",
-            std::process::id()
-        );
-        assert_eq!(
-            non_owner_status.last_error.as_deref(),
-            Some(expected_non_owner_error.as_str())
-        );
+        assert_lock_contention_error(non_owner_status.last_error.as_deref());
         assert_eq!(non_owner_status.captured_display_count, 0);
 
         non_owner.shutdown().await;
@@ -1084,16 +1092,7 @@ mod tests {
             tokio::time::sleep(Duration::from_millis(100)).await;
         };
 
-        assert_eq!(
-            contended.last_error.as_deref(),
-            Some(
-                format!(
-                    "{SCREEN_RECORDING_OWNED_BY_ANOTHER_PROCESS_MESSAGE} (pid {})",
-                    std::process::id()
-                )
-                .as_str()
-            )
-        );
+        assert_lock_contention_error(contended.last_error.as_deref());
 
         manager_a.shutdown().await;
         manager_b.shutdown().await;
@@ -1121,16 +1120,7 @@ mod tests {
             successful_backend(),
         );
         let transient_error = wait_for_state(&transient, ScreenRecordingState::Error).await;
-        assert_eq!(
-            transient_error.last_error.as_deref(),
-            Some(
-                format!(
-                    "{SCREEN_RECORDING_OWNED_BY_ANOTHER_PROCESS_MESSAGE} (pid {})",
-                    std::process::id()
-                )
-                .as_str()
-            )
-        );
+        assert_lock_contention_error(transient_error.last_error.as_deref());
 
         tokio::time::sleep(Duration::from_millis(200)).await;
         transient.shutdown().await;

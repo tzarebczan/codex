@@ -59,21 +59,6 @@ jobs:
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends pkg-config libcap-dev libclang-dev libdbus-1-dev libdrm-dev libegl-dev libgbm-dev libpipewire-0.3-dev libwayland-dev libxcb1-dev libxrandr-dev
           echo "PKG_CONFIG=$(command -v pkg-config)" >> "$GITHUB_ENV"
 
-      - name: Install macOS recording build dependencies
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          set -euo pipefail
-          export HOMEBREW_NO_AUTO_UPDATE=1
-          for formula in pkgconf ffmpeg; do
-            if ! brew list "$formula" >/dev/null 2>&1; then
-              brew install "$formula"
-            fi
-          done
-          echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
-          echo "PKG_CONFIG=$(brew --prefix pkgconf)/bin/pkgconf" >> "$GITHUB_ENV"
-          echo "PKG_CONFIG_PATH=$(brew --prefix ffmpeg)/lib/pkgconfig:$(brew --prefix)/lib/pkgconfig" >> "$GITHUB_ENV"
-
       - name: Set up Node.js for js_repl tests
         uses: actions/setup-node@v6
         with:
@@ -205,6 +190,11 @@ jobs:
             bazel_args+=(
               "--action_env=PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
               "--host_action_env=PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+              # `xcap`'s Linux transitive deps shell out to `pkg-config` and link
+              # against runner-installed system libraries, which the remote
+              # executor image does not provide.
+              "--strategy=CargoBuildScriptRun=local"
+              "--strategy=Rustc=local"
             )
             if [[ -n "${PKG_CONFIG:-}" ]]; then
               bazel_args+=(
@@ -220,24 +210,6 @@ jobs:
               # needed by the screen recording stack, so keep macOS build actions local.
               "--strategy=local"
             )
-            if [[ -n "${DEVELOPER_DIR:-}" ]]; then
-              bazel_args+=(
-                "--action_env=DEVELOPER_DIR=${DEVELOPER_DIR}"
-                "--host_action_env=DEVELOPER_DIR=${DEVELOPER_DIR}"
-              )
-            fi
-            if [[ -n "${PKG_CONFIG:-}" ]]; then
-              bazel_args+=(
-                "--action_env=PKG_CONFIG=${PKG_CONFIG}"
-                "--host_action_env=PKG_CONFIG=${PKG_CONFIG}"
-              )
-            fi
-            if [[ -n "${PKG_CONFIG_PATH:-}" ]]; then
-              bazel_args+=(
-                "--action_env=PKG_CONFIG_PATH=${PKG_CONFIG_PATH}"
-                "--host_action_env=PKG_CONFIG_PATH=${PKG_CONFIG_PATH}"
-              )
-            fi
           fi
 
           use_remote_bazel=false

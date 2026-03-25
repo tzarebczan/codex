@@ -1,0 +1,34 @@
+# What: stop the llvm macOS SDK extension from globbing entire framework bundles
+# recursively.
+# Scope: upstream llvm `extensions/osx.bzl` only; affects which macOS SDK files are
+# copied into the hermetic sysroot.
+#
+# Why: frameworks such as `AVFoundation` contain nested subframework bundles
+# (`Frameworks/AVFAudio.framework`). Bazel's `headers_directory` rejects those bundle
+# paths as unsupported file types. We only need the framework stubs, headers, modules,
+# and resources for linking/compiling, not nested bundles.
+
+diff --git a/extensions/osx.bzl b/extensions/osx.bzl
+--- a/extensions/osx.bzl
++++ b/extensions/osx.bzl
+@@ -74,3 +74,18 @@ def _osx_extension_impl(mctx):
+     for framework in frameworks:
+-        includes.append("System/Library/Frameworks/%s.framework/*" % framework)
+-        includes.append("System/Library/PrivateFrameworks/%s.framework/*" % framework)
++        for framework_root in [
++            "System/Library/Frameworks/%s.framework" % framework,
++            "System/Library/PrivateFrameworks/%s.framework" % framework,
++        ]:
++            includes.extend([
++                framework_root,
++                "%s/*.tbd" % framework_root,
++                "%s/Headers" % framework_root,
++                "%s/Modules" % framework_root,
++                "%s/Resources" % framework_root,
++                "%s/Versions" % framework_root,
++                "%s/Versions/*" % framework_root,
++                "%s/Versions/*/*.tbd" % framework_root,
++                "%s/Versions/*/Headers/*" % framework_root,
++                "%s/Versions/*/Modules/*" % framework_root,
++                "%s/Versions/*/Resources/*" % framework_root,
++            ])

@@ -3,6 +3,12 @@ module(name = "codex")
 bazel_dep(name = "bazel_skylib", version = "1.8.2")
 bazel_dep(name = "platforms", version = "1.0.0")
 bazel_dep(name = "llvm", version = "0.6.8")
+single_version_override(
+    module_name = "llvm",
+    patch_strip = 1,
+    patches = ["//patches:llvm_macos_sdk_framework_globs.patch"],
+    version = "0.6.8",
+)
 
 register_toolchains("@llvm//toolchain:all")
 
@@ -18,11 +24,15 @@ osx.from_archive(
 osx.frameworks(names = [
     "ApplicationServices",
     "AppKit",
+    "AVFAudio",
+    "AVFoundation",
     "ColorSync",
     "CoreFoundation",
     "CoreGraphics",
+    "CoreMedia",
     "CoreServices",
     "CoreText",
+    "CoreVideo",
     "AudioToolbox",
     "CFNetwork",
     "FontServices",
@@ -36,6 +46,8 @@ osx.frameworks(names = [
     "OSLog",
     "Security",
     "SystemConfiguration",
+    "VideoToolbox",
+    "Vision",
 ])
 use_repo(osx, "macos_sdk")
 
