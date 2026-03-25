@@ -5663,21 +5663,31 @@ fn system_bwrap_warning_is_disabled_off_linux() {
 fn write_fake_bwrap(contents: &str) -> tempfile::TempPath {
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
+    use std::process::Command;
     use tempfile::NamedTempFile;
 
-    // Bazel can mount the OS temp directory `noexec`, so prefer the current
-    // working directory for fake executables and fall back to the default temp
-    // dir outside that environment.
-    let temp_file = std::env::current_dir()
-        .ok()
-        .and_then(|dir| NamedTempFile::new_in(dir).ok())
-        .unwrap_or_else(|| NamedTempFile::new().expect("temp file"));
-    // Linux rejects exec-ing a file that is still open for writing.
-    let path = temp_file.into_temp_path();
-    fs::write(&path, contents).expect("write fake bwrap");
-    let permissions = fs::Permissions::from_mode(0o755);
-    fs::set_permissions(&path, permissions).expect("chmod fake bwrap");
-    path
+    let candidate_dirs = [
+        std::env::var_os("TEST_TMPDIR").map(std::path::PathBuf::from),
+        std::env::current_dir().ok(),
+        Some(std::env::temp_dir()),
+    ];
+
+    for dir in candidate_dirs.into_iter().flatten() {
+        let Ok(temp_file) = NamedTempFile::new_in(&dir) else {
+            continue;
+        };
+        // Linux rejects exec-ing a file that is still open for writing.
+        let path = temp_file.into_temp_path();
+        fs::write(&path, contents).expect("write fake bwrap");
+        let permissions = fs::Permissions::from_mode(0o755);
+        fs::set_permissions(&path, permissions).expect("chmod fake bwrap");
+
+        if Command::new(&path).arg("--help").output().is_ok() {
+            return path;
+        }
+    }
+
+    panic!("failed to create an executable fake bwrap in any test temp directory");
 }
 
 #[tokio::test]
