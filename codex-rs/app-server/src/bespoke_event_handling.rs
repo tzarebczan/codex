@@ -109,6 +109,7 @@ use codex_protocol::request_permissions::RequestPermissionsResponse as CoreReque
 use codex_protocol::request_user_input::RequestUserInputAnswer as CoreRequestUserInputAnswer;
 use codex_protocol::request_user_input::RequestUserInputResponse as CoreRequestUserInputResponse;
 use codex_sandboxing::policy_transforms::intersect_permission_profiles;
+use codex_shell_command::parse_command::extract_shell_command;
 use codex_shell_command::parse_command::shlex_join;
 use codex_utils_absolute_path::AbsolutePathBuf;
 use std::collections::HashMap;
@@ -129,6 +130,12 @@ struct CommandExecutionCompletionItem {
     command: String,
     cwd: AbsolutePathBuf,
     command_actions: Vec<V2ParsedCommand>,
+}
+
+fn command_display_string(command: &[String]) -> String {
+    extract_shell_command(command)
+        .map(|(_, script)| script.to_string())
+        .unwrap_or_else(|| shlex_join(command))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -558,7 +565,7 @@ pub(crate) async fn apply_bespoke_event_handling(
             {
                 CommandExecutionApprovalPresentation::Network(network_approval_context)
             } else {
-                let command_string = shlex_join(&command);
+                let command_string = command_display_string(&command);
                 let completion_item = CommandExecutionCompletionItem {
                     command: command_string,
                     cwd: cwd.clone(),
@@ -2243,6 +2250,24 @@ mod tests {
                 command: command.to_string(),
             }],
         }
+    }
+
+    #[test]
+    fn command_display_string_strips_shell_wrappers() {
+        let powershell = [
+            "powershell.exe",
+            "-NoProfile",
+            "-Command",
+            "Get-ChildItem -Force",
+        ]
+        .map(String::from);
+        assert_eq!(command_display_string(&powershell), "Get-ChildItem -Force");
+
+        let bash = ["/bin/bash", "-lc", "echo hello"].map(String::from);
+        assert_eq!(command_display_string(&bash), "echo hello");
+
+        let plain = ["echo", "hello world"].map(String::from);
+        assert_eq!(command_display_string(&plain), "echo 'hello world'");
     }
 
     fn guardian_command_assessment(

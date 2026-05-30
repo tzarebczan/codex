@@ -32,6 +32,7 @@ use codex_protocol::protocol::GuardianAssessmentAction;
 use codex_protocol::protocol::GuardianAssessmentEvent;
 use codex_protocol::protocol::PatchApplyBeginEvent;
 use codex_protocol::protocol::PatchApplyEndEvent;
+use codex_shell_command::parse_command::extract_shell_command;
 use codex_shell_command::parse_command::parse_command;
 use codex_shell_command::parse_command::shlex_join;
 use std::collections::HashMap;
@@ -68,7 +69,7 @@ pub fn build_command_execution_approval_request_item(
 ) -> ThreadItem {
     ThreadItem::CommandExecution {
         id: payload.call_id.clone(),
-        command: shlex_join(&payload.command),
+        command: command_display_string(&payload.command),
         cwd: payload.cwd.clone(),
         process_id: None,
         source: CommandExecutionSource::Agent,
@@ -88,7 +89,7 @@ pub fn build_command_execution_approval_request_item(
 pub fn build_command_execution_begin_item(payload: &ExecCommandBeginEvent) -> ThreadItem {
     ThreadItem::CommandExecution {
         id: payload.call_id.clone(),
-        command: shlex_join(&payload.command),
+        command: command_display_string(&payload.command),
         cwd: payload.cwd.clone(),
         process_id: payload.process_id.clone(),
         source: payload.source.into(),
@@ -115,7 +116,7 @@ pub fn build_command_execution_end_item(payload: &ExecCommandEndEvent) -> Thread
 
     ThreadItem::CommandExecution {
         id: payload.call_id.clone(),
-        command: shlex_join(&payload.command),
+        command: command_display_string(&payload.command),
         cwd: payload.cwd.clone(),
         process_id: payload.process_id.clone(),
         source: payload.source.into(),
@@ -289,6 +290,12 @@ pub fn convert_patch_changes(changes: &HashMap<PathBuf, FileChange>) -> Vec<File
     converted
 }
 
+fn command_display_string(command: &[String]) -> String {
+    extract_shell_command(command)
+        .map(|(_, script)| script.to_string())
+        .unwrap_or_else(|| shlex_join(command))
+}
+
 fn map_patch_change_kind(change: &FileChange) -> PatchChangeKind {
     match change {
         FileChange::Add { .. } => PatchChangeKind::Add,
@@ -296,6 +303,30 @@ fn map_patch_change_kind(change: &FileChange) -> PatchChangeKind {
         FileChange::Update { move_path, .. } => PatchChangeKind::Update {
             move_path: move_path.clone(),
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use pretty_assertions::assert_eq;
+
+    #[test]
+    fn command_display_string_strips_shell_wrappers() {
+        let powershell = [
+            r"C:\windows\System32\WindowsPowerShell\v1.0\powershell.exe",
+            "-NoProfile",
+            "-Command",
+            "Get-ChildItem -Force",
+        ]
+        .map(String::from);
+        assert_eq!(command_display_string(&powershell), "Get-ChildItem -Force");
+
+        let bash = ["/bin/bash", "-lc", "echo hello"].map(String::from);
+        assert_eq!(command_display_string(&bash), "echo hello");
+
+        let plain = ["echo", "hello world"].map(String::from);
+        assert_eq!(command_display_string(&plain), "echo 'hello world'");
     }
 }
 
