@@ -931,6 +931,12 @@ client_request_definitions! {
         response: v2::GetAccountRateLimitsResponse,
     },
 
+    GetAccountProfile => "account/profile/read" {
+        params: v2::GetAccountProfileParams,
+        serialization: global("account-auth"),
+        response: v2::GetAccountProfileResponse,
+    },
+
     SendAddCreditsNudgeEmail => "account/sendAddCreditsNudgeEmail" {
         params: v2::SendAddCreditsNudgeEmailParams,
         serialization: global("account-auth"),
@@ -2312,6 +2318,30 @@ mod tests {
             json!({
                 "method": "account/rateLimits/read",
                 "id": 1,
+            }),
+            serde_json::to_value(&request)?,
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn serialize_get_account_profile() -> Result<()> {
+        let request = ClientRequest::GetAccountProfile {
+            request_id: RequestId::Integer(1),
+            params: v2::GetAccountProfileParams {
+                refresh_token: false,
+                include_rate_limits: true,
+            },
+        };
+        assert_eq!(request.id(), &RequestId::Integer(1));
+        assert_eq!(request.method(), "account/profile/read");
+        assert_eq!(
+            json!({
+                "method": "account/profile/read",
+                "id": 1,
+                "params": {
+                    "includeRateLimits": true,
+                },
             }),
             serde_json::to_value(&request)?,
         );

@@ -1274,6 +1274,9 @@ impl MessageProcessor {
             ClientRequest::GetAccount { params, .. } => {
                 self.account_processor.get_account(params).await
             }
+            ClientRequest::GetAccountProfile { params, .. } => {
+                self.account_processor.get_account_profile(params).await
+            }
             ClientRequest::GetAuthStatus { params, .. } => {
                 self.account_processor.get_auth_status(params).await
             }

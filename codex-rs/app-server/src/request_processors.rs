@@ -61,6 +61,8 @@ use codex_app_server_protocol::ExperimentalFeatureStage as ApiExperimentalFeatur
 use codex_app_server_protocol::FeedbackUploadParams;
 use codex_app_server_protocol::FeedbackUploadResponse;
 use codex_app_server_protocol::GetAccountParams;
+use codex_app_server_protocol::GetAccountProfileParams;
+use codex_app_server_protocol::GetAccountProfileResponse;
 use codex_app_server_protocol::GetAccountRateLimitsResponse;
 use codex_app_server_protocol::GetAccountResponse;
 use codex_app_server_protocol::GetAuthStatusParams;

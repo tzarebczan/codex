@@ -1754,6 +1754,7 @@ Codex supports these authentication modes. The current mode is surfaced in `acco
 ### API Overview
 
 - `account/read` — fetch current account info; optionally refresh tokens.
+- `account/profile/read` - fetch an app-friendly profile summary with account state and optional ChatGPT rate limits.
 - `account/login/start` — begin login (`apiKey`, `chatgpt`, `chatgptDeviceCode`).
 - `account/login/completed` (notify) — emitted when a login attempt finishes (success or error).
 - `account/login/cancel` — cancel a pending managed ChatGPT login by `loginId`.
@@ -1786,6 +1787,27 @@ Field notes:
 
 - `refreshToken` (bool): set `true` to force a token refresh.
 - `requiresOpenaiAuth` reflects the active provider; when `false`, Codex can run without OpenAI credentials.
+
+For profile or settings surfaces, call `account/profile/read` to fetch account state, auth mode, and optionally the current ChatGPT rate-limit and credit snapshot in one request:
+
+```json
+{ "method": "account/profile/read", "id": 9, "params": { "refreshToken": false, "includeRateLimits": true } }
+{
+  "id": 9,
+  "result": {
+    "account": { "type": "chatgpt", "email": "user@example.com", "planType": "pro" },
+    "requiresOpenaiAuth": true,
+    "authMode": "chatgpt",
+    "rateLimits": { "primary": { "usedPercent": 25, "windowDurationMins": 15, "resetsAt": 1730947200 }, "secondary": null, "rateLimitReachedType": null },
+    "rateLimitsByLimitId": {
+      "codex": { "primary": { "usedPercent": 25, "windowDurationMins": 15, "resetsAt": 1730947200 }, "secondary": null, "rateLimitReachedType": null }
+    },
+    "rateLimitsError": null
+  }
+}
+```
+
+Set `includeRateLimits` to `false` when a client only needs local account identity. If the optional rate-limit fetch fails, the profile response still returns account state and places the error message in `rateLimitsError`. Historical per-day token usage and cost are not exposed by this endpoint; live thread usage is streamed via `thread/tokenUsage/updated`.
 
 ### 2) Log in with an API key
 

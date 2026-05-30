@@ -185,6 +185,37 @@ pub struct GetAccountRateLimitsResponse {
     pub rate_limits_by_limit_id: Option<HashMap<String, RateLimitSnapshot>>,
 }
 
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct GetAccountProfileParams {
+    /// When `true`, requests a proactive token refresh before returning.
+    ///
+    /// In managed auth mode this triggers the normal refresh-token flow. In
+    /// external auth mode this flag is ignored. Clients should refresh tokens
+    /// themselves and call `account/login/start` with `chatgptAuthTokens`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub refresh_token: bool,
+    /// When `true`, also includes current account rate-limit and credit state.
+    ///
+    /// Rate-limit fetching can require a backend request, so clients that only
+    /// need local account identity can leave this omitted.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub include_rate_limits: bool,
+}
+
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, JsonSchema, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export_to = "v2/")]
+pub struct GetAccountProfileResponse {
+    pub account: Option<Account>,
+    pub requires_openai_auth: bool,
+    pub auth_mode: Option<AuthMode>,
+    pub rate_limits: Option<RateLimitSnapshot>,
+    pub rate_limits_by_limit_id: Option<HashMap<String, RateLimitSnapshot>>,
+    pub rate_limits_error: Option<String>,
+}
+
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, JsonSchema, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export_to = "v2/")]

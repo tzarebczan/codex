@@ -114,6 +114,15 @@ impl AccountRequestProcessor {
             .map(|response| Some(response.into()))
     }
 
+    pub(crate) async fn get_account_profile(
+        &self,
+        params: GetAccountProfileParams,
+    ) -> Result<Option<ClientResponsePayload>, JSONRPCErrorError> {
+        self.get_account_profile_response(params)
+            .await
+            .map(|response| Some(response.into()))
+    }
+
     pub(crate) async fn get_auth_status(
         &self,
         params: GetAuthStatusParams,
@@ -827,6 +836,50 @@ impl AccountRequestProcessor {
         Ok(GetAccountResponse {
             account,
             requires_openai_auth: account_state.requires_openai_auth,
+        })
+    }
+
+    async fn get_account_profile_response(
+        &self,
+        params: GetAccountProfileParams,
+    ) -> Result<GetAccountProfileResponse, JSONRPCErrorError> {
+        let account = self
+            .get_account_response(GetAccountParams {
+                refresh_token: params.refresh_token,
+            })
+            .await?;
+        let auth_mode = self
+            .auth_manager
+            .auth_cached()
+            .as_ref()
+            .map(CodexAuth::api_auth_mode);
+
+        let (rate_limits, rate_limits_by_limit_id, rate_limits_error) =
+            if params.include_rate_limits {
+                match self.fetch_account_rate_limits().await {
+                    Ok((rate_limits, rate_limits_by_limit_id)) => (
+                        Some(rate_limits.into()),
+                        Some(
+                            rate_limits_by_limit_id
+                                .into_iter()
+                                .map(|(limit_id, snapshot)| (limit_id, snapshot.into()))
+                                .collect(),
+                        ),
+                        None,
+                    ),
+                    Err(err) => (None, None, Some(err.message)),
+                }
+            } else {
+                (None, None, None)
+            };
+
+        Ok(GetAccountProfileResponse {
+            account: account.account,
+            requires_openai_auth: account.requires_openai_auth,
+            auth_mode,
+            rate_limits,
+            rate_limits_by_limit_id,
+            rate_limits_error,
         })
     }
 
